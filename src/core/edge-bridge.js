@@ -85,7 +85,13 @@ export function installEdgeBridge(connection, options) {
   }
 
   const authorizeIndexWithEdgeClaim = function authorizeIndexWithEdgeClaim(request, response) {
-    if (attested(request) && connection.requestRejection(request) === undefined) return true
+    // 边缘断言即可服务 index 文档：这里刻意不套 /api 的 Host/Origin 围栏，与 DSH 原生
+    // authorizeIndex（只校验 token/cookie、不做围栏）保持同一判定。
+    // 必须绕开围栏的原因：Cloudflare Access 登录成功后是**跨站**重定向回受保护域名
+    // （Sec-Fetch-Site: cross-site）。若沿用 requestRejection()，这一跳会被 403 拦下、
+    // 插件退回 token 认证，而 SameSite=Strict 的 DSH cookie 在这一跳不发 ⇒ 仍然 401。
+    // /api、SSE 与 /api/remote.mux 的 403 围栏不在此放开（仍由 admit 包装原样保留）。
+    if (attested(request)) return true
     return originalAuthorizeIndex.call(this, request, response)
   }
 

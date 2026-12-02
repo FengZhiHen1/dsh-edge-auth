@@ -16,13 +16,19 @@ Strict cookie 在这一跳不发 ⇒ 首次访问 401；刷新一次才好。本
 | 成员 | 行为 |
 | --- | --- |
 | `admit(request)` | 原实现返回 **401** 且请求带断言头 ⇒ 返回 `{ peer: ctx.connection.browserPeer }`；**403（Host/Origin 围栏）原样保留**，已真实认证的请求也原样返回 |
-| `authorizeIndex(request, response)` | 带断言头且 `requestRejection()` 无拒绝 ⇒ 直接允许服务 index；否则交回原实现（token 交换与 401 都不变） |
+| `authorizeIndex(request, response)` | 带断言头即直接允许服务 index（**不套 `/api` 的 Host/Origin 围栏**，与 DSH 原生 `authorizeIndex` 只校验 token/cookie 的判定一致）；无断言时交回原实现（token 交换与 401 都不变） |
 
 `admitConnection()`（WebSocket 升级）与 `requestRejection()` 内部都经 `this.admit`，因此自动覆盖。`/api`、SSE、
-`/api/remote.mux` 与 index 页面全部走同一条判定。
+`/api/remote.mux` 走 `admit` 的围栏判定。
 
-**不放宽的部分**：Host/Origin 围栏（403）、`sec-fetch-site: cross-site` 拒绝、`GET /connect` 的程序化 API operator
-（仍需启动 token）、loopback 专属的设置写权限（按浏览器地址栏 hostname 判定，与本插件无关）。
+**为什么 index 文档不套跨站围栏（0.1.2 起）**：Cloudflare Access 会话到期后，登录成功是**跨站**重定向回受保护域名
+（浏览器对这次顶层导航发 `Sec-Fetch-Site: cross-site`）。若 `authorizeIndex` 也要求 `requestRejection()` 为空，
+这一跳必被 403 拦下、退回 token 认证，而 `SameSite=Strict` 的 DSH cookie 在这一跳不发 ⇒ 首次访问仍是 401，
+插件就治不了它本来要治的场景。DSH 原生 index 路径本身不做 Host/Origin 围栏（只校验 cookie），因此这里只放行
+**静态 index 文档**，不放宽任何数据面判定。
+
+**不放宽的部分**：`/api`、SSE 与 WebSocket 升级的 Host/Origin 围栏（403，含 `sec-fetch-site: cross-site` 拒绝）、
+`GET /connect` 的程序化 API operator（仍需启动 token）、loopback 专属的设置写权限（按浏览器地址栏 hostname 判定，与本插件无关）。
 
 ## 配置
 

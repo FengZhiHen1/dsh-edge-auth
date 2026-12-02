@@ -76,11 +76,20 @@ test('authorizeIndex：断言 + 围栏通过 ⇒ 直接放行且不写响应', (
   assert.deepEqual(response.written, [])
 })
 
-test('authorizeIndex：断言但围栏拒绝 ⇒ 交回原实现（不放行 index）', () => {
+test('authorizeIndex：断言即可放行 index，即使围栏拒绝（如 Access 登录后的跨站重定向）', () => {
   const connection = new FakeConnection({ trusted: false })
   installEdgeBridge(connection, { header: 'cf-access-jwt-assertion' })
   const response = fakeResponse()
-  assert.equal(connection.authorizeIndex({ headers: CLAIM }, response), false)
+  assert.equal(connection.authorizeIndex({ headers: CLAIM }, response), true)
+  assert.equal(connection.indexCalls, 0)
+  assert.deepEqual(response.written, [])
+})
+
+test('authorizeIndex：无断言 + 围栏拒绝 ⇒ 交回原实现（不放行 index）', () => {
+  const connection = new FakeConnection({ trusted: false })
+  installEdgeBridge(connection, { header: 'cf-access-jwt-assertion' })
+  const response = fakeResponse()
+  assert.equal(connection.authorizeIndex({ headers: {} }, response), false)
   assert.equal(connection.indexCalls, 1)
   assert.deepEqual(response.written, [401])
 })
